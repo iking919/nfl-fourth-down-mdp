@@ -7,8 +7,10 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
     accuracy_score,
     balanced_accuracy_score,
+    brier_score_loss,
     classification_report,
     confusion_matrix,
+    log_loss,
     roc_auc_score,
 )
 from sklearn.model_selection import GroupShuffleSplit
@@ -26,7 +28,6 @@ def main():
 
     df = pd.read_csv(DATA_PATH)
 
-    # Identify whether the team making the decision is at home.
     df["is_home_team"] = (
         df["posteam"] == df["home_team"]
     ).astype(int)
@@ -49,7 +50,6 @@ def main():
     y = df["terminal"].astype(int)
     groups = df["game_id"]
 
-    # Keep every decision from a game in the same split.
     splitter = GroupShuffleSplit(
         n_splits=1,
         test_size=0.20,
@@ -89,20 +89,36 @@ def main():
         )),
     ])
 
+    print("\nDATA SPLIT")
+    print("=" * 60)
+    print("Training observations:", len(train_idx))
+    print("Testing observations:", len(test_idx))
+    print("Training games:", groups.iloc[train_idx].nunique())
+    print("Testing games:", groups.iloc[test_idx].nunique())
+    print("Training terminal rate:", round(y_train.mean(), 4))
+    print("Testing terminal rate:", round(y_test.mean(), 4))
+
     print("\nTraining terminal classifier...")
     model.fit(X_train, y_train)
 
     predictions = model.predict(X_test)
     probabilities = model.predict_proba(X_test)[:, 1]
 
+    # Majority-class baseline
+    majority_class = y_train.mode()[0]
+    baseline_predictions = [
+        majority_class
+    ] * len(y_test)
+
     print("\nTEST SET PERFORMANCE")
     print("=" * 60)
-    print("Training observations:", len(train_idx))
-    print("Testing observations:", len(test_idx))
-    print("Training games:", groups.iloc[train_idx].nunique())
-    print("Testing games:", groups.iloc[test_idx].nunique())
 
-    print("\nAccuracy:",
+    print("\nMAJORITY-CLASS BASELINE")
+    print("Baseline accuracy:",
+          round(accuracy_score(y_test, baseline_predictions), 4))
+
+    print("\nLOGISTIC REGRESSION")
+    print("Accuracy:",
           round(accuracy_score(y_test, predictions), 4))
 
     print("Balanced accuracy:",
@@ -110,6 +126,12 @@ def main():
 
     print("ROC AUC:",
           round(roc_auc_score(y_test, probabilities), 4))
+
+    print("Brier score:",
+          round(brier_score_loss(y_test, probabilities), 4))
+
+    print("Log loss:",
+          round(log_loss(y_test, probabilities), 4))
 
     print("\nClassification report:")
     print(classification_report(
