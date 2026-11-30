@@ -383,15 +383,63 @@ class EmpiricalTransitionKernel:
 
         scaled_state = self.scaler.transform(state_df)
 
-        distances, indices = self.models[action].kneighbors(
-            scaled_state
+        candidates = self.candidates[action]
+
+        # A next state cannot occur in an earlier quarter.
+        valid_quarter = (
+            candidates["next_qtr"] >= state["qtr"]
         )
 
-        neighbors = self.candidates[action].iloc[
-            indices[0]
+        # Within the same quarter, the game clock must
+        # decrease or remain unchanged. Across quarters,
+        # the clock may reset.
+        valid_clock = (
+            (candidates["next_qtr"] > state["qtr"])
+            | (
+                (candidates["next_qtr"] == state["qtr"])
+                & (
+                    candidates["next_time"]
+                    <= state["game_seconds_remaining"]
+                )
+            )
+        )
+
+        eligible_mask = valid_quarter & valid_clock
+        eligible = candidates.loc[eligible_mask]
+
+        if eligible.empty:
+            raise ValueError(
+                f"No temporally valid neighbors for "
+                f"action '{action}' and state {state}."
+            )
+
+        # Calculate distances only against eligible candidates.
+        scaled_candidates = self.scaler.transform(
+            eligible[STATE_FEATURES]
+        )
+
+        distances = np.linalg.norm(
+            scaled_candidates - scaled_state,
+            axis=1,
+        )
+
+        n_neighbors = min(self.k, len(eligible))
+
+        nearest_indices = np.argpartition(
+            distances,
+            n_neighbors - 1,
+        )[:n_neighbors]
+
+        # Sort the selected neighbors by distance.
+        nearest_indices = nearest_indices[
+            np.argsort(distances[nearest_indices])
+        ]
+
+        neighbors = eligible.iloc[
+            nearest_indices
         ].copy()
 
-        neighbors["distance"] = distances[0]
+        neighbors["distance"] = distances[nearest_indices]
 
         return neighbors
 
