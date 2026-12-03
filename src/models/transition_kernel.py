@@ -393,13 +393,16 @@ class EmpiricalTransitionKernel:
         # Within the same quarter, the game clock must
         # decrease or remain unchanged. Across quarters,
         # the clock may reset.
+        # Within the same quarter, a nonterminal next state
+        # must have strictly less time remaining. Across
+        # quarters, the clock may reset.
         valid_clock = (
             (candidates["next_qtr"] > state["qtr"])
             | (
                 (candidates["next_qtr"] == state["qtr"])
                 & (
                     candidates["next_time"]
-                    <= state["game_seconds_remaining"]
+                    < state["game_seconds_remaining"]
                 )
             )
         )
@@ -474,7 +477,14 @@ class EmpiricalTransitionKernel:
 
         outcome = neighbors.iloc[selected]
 
-        return outcome[NEXT_STATE_FEATURES].to_dict()
+        next_state = outcome[NEXT_STATE_FEATURES].to_dict()
+
+        # Preserve the identity of the historical observation
+        # corresponding to this sampled next state.
+        next_state["next_game_id"] = outcome["game_id"]
+        next_state["next_play_id"] = outcome["next_play_id"]
+
+        return next_state
 
 class FourthDownTransitionModel:
     def __init__(self, k=30):
