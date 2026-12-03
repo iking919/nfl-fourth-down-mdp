@@ -1,11 +1,12 @@
 
 import pandas as pd
+import numpy as np
 
 from sklearn.compose import ColumnTransformer
 from sklearn.preprocessing import StandardScaler, OneHotEncoder
 from sklearn.pipeline import Pipeline
 from sklearn.linear_model import LogisticRegression
-from sklearn.model_selection import StratifiedKFold, cross_val_predict
+from sklearn.model_selection import StratifiedGroupKFold, cross_val_predict
 from sklearn.metrics import (
     accuracy_score,
     balanced_accuracy_score,
@@ -52,9 +53,9 @@ def main():
     )
 
     # Evaluate using five-fold stratified cross-validation.
-    # Each decision receives a prediction from a model that
-    # was not trained on that particular observation.
-    cv = StratifiedKFold(
+    # Each game's decisions are held out together, preventing
+    # decisions from the same game appearing in both folds.
+    cv = StratifiedGroupKFold(
         n_splits=5,
         shuffle=True,
         random_state=42,
@@ -66,14 +67,12 @@ def main():
         y,
         cv=cv,
         method="predict_proba",
+        groups=df["game_id"],
     )
 
-    # Obtain the action labels in the same order as the probability columns.
-    classes = sorted(y.unique())
-
-    # Fit once to establish the classifier's class ordering.
-    model.fit(X, y)
-    classes = model.named_steps["classifier"].classes_
+    # LogisticRegression orders classes alphabetically.
+    # Keep this order aligned with the probability columns.
+    classes = np.array(sorted(y.unique()))
 
     predictions = classes[probabilities.argmax(axis=1)]
 

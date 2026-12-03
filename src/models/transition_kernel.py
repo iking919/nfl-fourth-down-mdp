@@ -83,11 +83,11 @@ def load_data():
     return df
 
 
-def make_game_split(df):
+def make_game_split(df, random_state=42):
     splitter = GroupShuffleSplit(
         n_splits=1,
         test_size=0.20,
-        random_state=42,
+        random_state=random_state,
     )
 
     train_idx, test_idx = next(

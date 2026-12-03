@@ -2,6 +2,7 @@
 from pathlib import Path
 
 import pandas as pd
+import argparse
 
 from src.models.transition_kernel import (
     load_data,
@@ -13,10 +14,24 @@ from src.models.bellman_solver import BellmanSolver
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--seed",
+        type=int,
+        default=42,
+        help="Random seed for the game-level train/test split.",
+    )
+    args = parser.parse_args()
+
     print("Loading transition data...")
     df = load_data()
 
-    train, test = make_game_split(df)
+    train, test = make_game_split(
+        df,
+        random_state=args.seed,
+    )
+
+    print("Split seed:", args.seed)
 
     print("\nDATA SPLIT")
     print("=" * 60)
@@ -54,8 +69,10 @@ def main():
         continuation_values=training_values,
     )
 
-    output_path = Path(
-        "results/bellman_test_values.csv"
+    output_path = (
+        Path("results")
+        / "split_robustness"
+        / f"seed_{args.seed}_bellman_test_values.csv"
     )
 
     output_path.parent.mkdir(
