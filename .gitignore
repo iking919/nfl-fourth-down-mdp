@@ -30,7 +30,6 @@ data/processed/*
 
 # Generated outputs
 results/*
-figures/*
 
 # Keep empty output directories
 !results/.gitkeep
